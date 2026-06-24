@@ -1,0 +1,153 @@
+# ============================================================
+# Standalone Infrastructure Services — docker-compose.yml
+# Services : MongoDB 7.0, PostgreSQL 16, RustFS, MailHog, Redis 7
+# Use case : VM + Docker + Traefik are already installed.
+#             The miseia-net network must already exist.
+# ============================================================
+#
+# PRE-REQUISITES
+# --------------
+# 1. Docker and docker compose plugin installed on the VM.
+# 2. Traefik is already running and has already created the miseia-net network.
+#    If miseia-net does not yet exist, create it manually:
+#      docker network create miseia-net
+#
+# STEP-BY-STEP USAGE
+# ------------------
+# Step 1 — Copy this file and .env to the server:
+#   scp deploy_standalone_infra_docker_compose.yml user@SERVER_IP:/home/user/infra/docker-compose.yml
+#   scp .env user@SERVER_IP:/home/user/infra/.env
+#
+# Step 2 — SSH into the server:
+#   ssh -i ~/.ssh/your_key user@SERVER_IP
+#
+# Step 3 — Navigate to the infra directory:
+#   cd /home/user/infra
+#
+# Step 4 — Create the .env file on the server (if not already copied):
+#   nano .env
+#   # Paste and fill in the variables listed in .env.example
+#
+# Step 5 — Start all services in background:
+#   docker compose up -d
+#
+# Step 6 — Verify containers are running:
+#   docker compose ps
+#
+# Step 7 — Check logs for any service:
+#   docker compose logs -f mongodb
+#   docker compose logs -f postgres
+#   docker compose logs -f rustfs
+#   docker compose logs -f mailhog
+#   docker compose logs -f redis
+#
+# Step 8 — To stop all services (data volumes preserved):
+#   docker compose down
+#
+# Step 9 — To stop and remove all data volumes (destructive):
+#   docker compose down -v
+#
+# ============================================================
+
+# The miseia-net network is declared external because Traefik already owns it.
+networks:
+  miseia-net:
+    external: true
+
+volumes:
+  mongodb_data:
+  postgres_data:
+  rustfs_data:
+  redis_data:
+
+services:
+
+  # ── MongoDB 7.0 (direct port, no Traefik) ───────────────────────────────────
+  mongodb:
+    image: mongo:7.0
+    container_name: mongodb
+    restart: unless-stopped
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USERNAME}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD}
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - miseia-net
+
+  # ── PostgreSQL 16 (direct port, no Traefik) ─────────────────────────────────
+  postgres:
+    image: postgres:16
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - miseia-net
+
+  # ── Redis 7 (direct port, no Traefik) ───────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD}
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - miseia-net
+
+  # ── RustFS (S3-compatible, two Traefik websecure routes) ────────────────────
+  rustfs:
+    image: rustfs/rustfs:latest-glibc
+    container_name: rustfs
+    restart: unless-stopped
+    environment:
+      - RUSTFS_ACCESS_KEY=${RUSTFS_ACCESS_KEY}
+      - RUSTFS_SECRET_KEY=${RUSTFS_SECRET_KEY}
+    volumes:
+      - rustfs_data:/data
+    labels:
+      - "traefik.enable=true"
+      # API endpoint → rustfs-api.deviaaps.com → port 9000
+      - "traefik.http.routers.rustfs-api.rule=Host(`rustfs-api.${DOMAIN}`)"
+      - "traefik.http.routers.rustfs-api.entrypoints=websecure"
+      - "traefik.http.routers.rustfs-api.tls=true"
+      - "traefik.http.routers.rustfs-api.tls.certresolver=cloudflare"
+      - "traefik.http.routers.rustfs-api.service=rustfs-api-svc"
+      - "traefik.http.services.rustfs-api-svc.loadbalancer.server.port=9000"
+      # Console UI → rustfs-console.deviaaps.com → port 9001
+      - "traefik.http.routers.rustfs-console.rule=Host(`rustfs-console.${DOMAIN}`)"
+      - "traefik.http.routers.rustfs-console.entrypoints=websecure"
+      - "traefik.http.routers.rustfs-console.tls=true"
+      - "traefik.http.routers.rustfs-console.tls.certresolver=cloudflare"
+      - "traefik.http.routers.rustfs-console.service=rustfs-console-svc"
+      - "traefik.http.services.rustfs-console-svc.loadbalancer.server.port=9001"
+    networks:
+      - miseia-net
+
+  # ── MailHog (websecure via Traefik) ─────────────────────────────────────────
+  mailhog:
+    image: mailhog/mailhog
+    container_name: mailhog
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      # Web UI → mailhog.deviaaps.com → port 8025
+      - "traefik.http.routers.mailhog.rule=Host(`mailhog.${DOMAIN}`)"
+      - "traefik.http.routers.mailhog.entrypoints=websecure"
+      - "traefik.http.routers.mailhog.tls=true"
+      - "traefik.http.routers.mailhog.tls.certresolver=cloudflare"
+      - "traefik.http.routers.mailhog.service=mailhog-svc"
+      - "traefik.http.services.mailhog-svc.loadbalancer.server.port=8025"
+    networks:
+      - miseia-net
