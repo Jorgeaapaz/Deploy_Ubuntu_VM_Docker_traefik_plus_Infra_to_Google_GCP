@@ -1256,3 +1256,4 @@ La implementación es adecuada para entornos de desarrollo y staging donde la ve
 
 - Added `sec/Secure_connect_to_Mongo.md`: step-by-step guide for securing MongoDB Compass connections via SSH tunnel (recommended) or self-signed TLS certificate, including GCP firewall hardening steps.
 - Updated `.gitignore` to exclude the `sec/` directory (private operational docs, never committed).
+- Changed MongoDB published port from `27017` to `27020` in `docker-compose.yml` (`27020:27017`). GCP firewall rule `allow-service-ports-external` updated to `tcp:27020,tcp:5432,tcp:6379`. Compass connection string: `mongodb://admin:<password>@<VM_IP>:27020/?authSource=admin`.
