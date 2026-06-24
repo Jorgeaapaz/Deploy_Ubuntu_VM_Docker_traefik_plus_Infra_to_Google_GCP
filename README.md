@@ -1249,3 +1249,10 @@ Line 372: Write-Host "  .\destroy_UbMV_Doker28_Traefik_infra.ps1"
 
 **Conclusión:**  
 La implementación es adecuada para entornos de desarrollo y staging donde la velocidad de aprovisionamiento y la facilidad de uso son prioritarias. Para producción con datos reales se requieren: restricción de firewall, cifrado de volúmenes, secrets manager, y backups automatizados verificados.
+
+---
+
+## Updates — 2026-06-24
+
+- Added `sec/Secure_connect_to_Mongo.md`: step-by-step guide for securing MongoDB Compass connections via SSH tunnel (recommended) or self-signed TLS certificate, including GCP firewall hardening steps.
+- Updated `.gitignore` to exclude the `sec/` directory (private operational docs, never committed).

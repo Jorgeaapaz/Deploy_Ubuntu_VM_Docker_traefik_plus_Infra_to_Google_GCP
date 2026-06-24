@@ -2,6 +2,9 @@
 # .gitignore — PowerShell / Bash / GCP / Docker project
 # ============================================================
 
+# Private documentation
+sec/
+
 # Secrets and credentials — NEVER commit these
 .env
 *.env
